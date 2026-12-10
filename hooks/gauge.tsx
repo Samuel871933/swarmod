@@ -17,12 +17,19 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // Above the chat input, full width, like the ponytail band; other mods share this slot and draw below ours.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const below = await next(e).catch(() => undefined) // next(e) rejects when nothing answers beneath
     const { tokens } = await read($, ctx)
-    if (e.props.hasSurvey || !tokens) return next(e)
+    if (e.props.hasSurvey || !tokens) return below
     const percent = Math.round((tokens / limit) * 100)
     const color = percent >= 100 ? '#f87171' : percent >= 70 ? '#fbbf24' : '#4ade80'
-    const { Text } = $.ui.resolve(e)
-    return <Text color={color}>swarmod ctx {percent}% ({Math.round(tokens / 1000)}k/{Math.round(limit / 1000)}k)</Text>
-  })
+    const { Box, Text } = $.ui.resolve(e)
+    const mine = (
+      <Box flexDirection="row" width={e.props.bodyColumns}>
+        <Text color={color}>● context {percent}% of the handoff limit ({Math.round(tokens / 1000)}k/{Math.round(limit / 1000)}k)</Text>
+      </Box>
+    )
+    return below ? <Box flexDirection="column">{mine}{below}</Box> : mine
+  }).catch(($, e, next) => next(e))
 }
