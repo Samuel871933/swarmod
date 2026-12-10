@@ -1,7 +1,14 @@
 {
   "name": "swarmod",
-  "owner": { "name": "swarmod" },
+  "owner": {
+    "name": "swarmod"
+  },
   "plugins": [
-    { "name": "swarmod", "description": "Lightweight project map + context splitting.", "source": "./" }
-  ]
+    {
+      "name": "swarmod",
+      "description": "Lightweight project map + context splitting.",
+      "source": "./"
+    }
+  ],
+  "description": "swarmod: project map, hive of cheaper subagents, keyword-routed skills for Claude Code."
 }

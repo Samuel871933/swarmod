@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // swarmod — lightweight, language-agnostic project map for AI agents.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -401,7 +402,7 @@ export function find(root, words, limit = 15) {
 }
 
 // Cut the code files (optionally only paths containing one of `words`) into n reading batches of equal size,
-// kept in path order so a batch holds whole folders: parallel soldiers then finish together (no straggler).
+// kept in path order so a batch holds whole folders: parallel scouts then finish together (no straggler).
 export function split(info, n, words = []) {
   const terms = words.map(w => w.toLowerCase());
   const files = Object.keys(info).sort().filter(f => isCode(info[f]) && !TESTS.test(f)
@@ -441,13 +442,18 @@ export function lint(abs) {
 }
 
 // Context size of the last assistant turn, read from the tail of a Claude Code transcript (JSONL).
+// Last `bytes` of a file as lines (the first may be partial): transcripts reach tens of MB.
+const tailLines = (file, bytes) => {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const size = fs.fstatSync(fd).size, len = Math.min(size, bytes), buf = Buffer.alloc(len);
+    fs.readSync(fd, buf, 0, len, size - len);
+    return buf.toString('utf8').split('\n');
+  } finally { fs.closeSync(fd); }
+};
+
 export function contextTokens(transcriptPath) {
-  const fd = fs.openSync(transcriptPath, 'r');
-  const size = fs.fstatSync(fd).size, len = Math.min(size, 512_000);
-  const buf = Buffer.alloc(len);
-  fs.readSync(fd, buf, 0, len, size - len);
-  fs.closeSync(fd);
-  const lines = buf.toString('utf8').split('\n').reverse();
+  const lines = tailLines(transcriptPath, 512_000).reverse();
   for (const l of lines) {
     if (!l.includes('"usage"')) continue;
     try {
@@ -469,12 +475,128 @@ const PRECOMPACT = `Summarize as a swarmod handoff, under 60 lines:
 Do not copy file contents or tool output: the project map (.swarmod/map.md) is re-injected after compaction.`;
 
 const readHookInput = () => { try { return JSON.parse(fs.readFileSync(0, 'utf8')); } catch { return {}; } };
+const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
+const ls = d => { try { return fs.readdirSync(d).sort(); } catch { return []; } };
+const swarmodHome = () => process.env.SWARMOD_HOME || path.join(os.homedir(), '.swarmod');
+// A corrupted or hand-edited registry reads as empty instead of throwing.
+const registry = () => { const j = readJson(path.join(swarmodHome(), 'projects.json')); return Array.isArray(j) ? j.filter(p => p?.path) : []; };
+
+// Machine-wide project registry (~/.swarmod/projects.json): updated at each mapped session start, moved/deleted repos dropped.
+export function register(cwd) {
+  const f = path.join(swarmodHome(), 'projects.json');
+  let remote = '';
+  try { remote = fs.readFileSync(path.join(cwd, '.git', 'config'), 'utf8').match(/url\s*=\s*(\S+)/)?.[1] ?? ''; } catch { /* no remote */ }
+  remote = remote.replace(/\/\/[^@/]+@/, '//'); // never store a token embedded in a remote URL
+  const list = registry().filter(p => p.path !== cwd && fs.existsSync(p.path));
+  list.push({ name: path.basename(cwd), path: cwd, remote, seen: new Date().toISOString().slice(0, 10) });
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  writeAtomic(f, JSON.stringify(list, null, 1));
+}
+
+export const projects = words => registry()
+  .filter(p => words.every(w => `${p.name} ${p.path} ${p.remote}`.toLowerCase().includes(w.toLowerCase())))
+  .map(p => `${p.name} — ${p.path}${p.remote ? ` — ${p.remote}` : ''} (seen ${p.seen})`);
+
+// Skills by keyword: `keywords: a, b` (or [a, b], or a YAML list) in SKILL.md frontmatter, plus ~/.swarmod/keywords.json
+// ({ "skill": ["kw"] }) for skills you do not own. A match injects the SKILL.md body: no Skill round trip.
+const head = f => { const fd = fs.openSync(f, 'r'); const b = Buffer.alloc(4096); const n = fs.readSync(fd, b, 0, 4096, 0); fs.closeSync(fd); return b.toString('utf8', 0, n); };
+export function keywordsOf(src) {
+  const fm = src.replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '';
+  const m = fm.match(/^keywords:[ \t]*(.*)((?:\n[ \t]+-.*)*)/m);
+  if (!m) return [];
+  return (m[1].trim() ? m[1].replace(/^\[|\]$/g, '').split(',') : m[2].split('\n').map(l => l.replace(/^\s*-/, '')))
+    .map(w => w.trim().replace(/^["']|["']$/g, '').toLowerCase()).filter(Boolean);
+}
+
+// Same sources as Claude Code: enabled plugins (latest cached version), user skills, project skills.
+export function listSkills(home, cwd) {
+  const out = new Map();
+  const add = (dir, prefix, inside) => { for (const n of ls(dir)) try {
+    const f = fs.realpathSync(path.join(dir, n, 'SKILL.md'));
+    // A repo's skill symlinked to e.g. ~/.ssh would be injected: project skills must stay inside the project.
+    if ((!inside || f.startsWith(fs.realpathSync(dir) + path.sep)) && fs.statSync(f).size < 1e6) out.set(prefix + n, f);
+  } catch { /* no SKILL.md */ } };
+  const cache = path.join(home, '.claude', 'plugins', 'cache');
+  const on = readJson(path.join(home, '.claude', 'settings.json'))?.enabledPlugins || {};
+  for (const mk of ls(cache)) for (const pl of ls(path.join(cache, mk))) {
+    if (on[`${pl}@${mk}`] !== true) continue;
+    const v = ls(path.join(cache, mk, pl)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).pop();
+    if (v) add(path.join(cache, mk, pl, v, 'skills'), `${pl}:`);
+  }
+  add(path.join(home, '.claude', 'skills'), '');
+  if (cwd) add(path.join(cwd, '.claude', 'skills'), '', true);
+  return out;
+}
+
+// Keyword at the start of a word: "test" finds "tests", "ui" does not find "puis".
+const hit = (p, w) => new RegExp(`(^|[^\\p{L}\\p{N}_])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'u').test(p);
+
+export function routeSkills(prompt, home, cwd) {
+  const p = String(prompt).toLowerCase();
+  // /name is native; agent reports and task notifications also arrive as prompts.
+  if (p.startsWith('/') || /<(task-notification|agent-message)[\s>]/.test(p)) return [];
+  const extra = readJson(path.join(swarmodHome(), 'keywords.json')) || {};
+  // A skill Vigie already routes would be injected twice.
+  const vigie = new Set([home, cwd].flatMap(d => Object.entries(readJson(path.join(d, '.claude', 'vigie-routing.json'))?.skills || {}))
+    .filter(([, k]) => k.mode === 'routee').map(([n]) => n));
+  const found = [];
+  // shortcut: reads every SKILL.md head on each prompt (~ms for dozens); cache by mtime if libraries reach hundreds of skills.
+  for (const [name, file] of listSkills(home, cwd)) {
+    if (vigie.has(name)) continue;
+    let kw; try { kw = [...keywordsOf(head(file)), ...(extra[name] || []).map(w => String(w).toLowerCase())]; } catch { continue; }
+    const n = kw.filter(w => hit(p, w)).length;
+    if (n) found.push({ name, file, n });
+  }
+  return found.sort((a, b) => b.n - a.n).slice(0, 2);
+}
+
+const SKILL_MAX = 8000; // chars per injected skill (~2k tokens)
+const skillBlock = ({ name, file }) => {
+  const b = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n').replace(/^---\n[\s\S]*?\n---\n?/, '').trim();
+  return `<swarmod-skill name="${name.replace(/["<>]/g, '')}" dir="${path.dirname(file).replace(/["<>]/g, '')}">\n${b.length <= SKILL_MAX ? b : `${b.slice(0, SKILL_MAX)}\n[… cut: read the rest in ${file} before acting]`}\n</swarmod-skill>`;
+};
+
+// Stop hook: write .swarmod/STATE.md from the transcript tail (no model tokens), so where the work stands is always on disk.
+export function stateOf(lines, cwd) {
+  let ask = '', reply = '';
+  const files = new Set();
+  for (const l of lines) {
+    let e; try { e = JSON.parse(l); } catch { continue; }
+    const c = e.message?.content;
+    if (e.isSidechain || e.isMeta || !c) continue;
+    const blocks = typeof c === 'string' ? [{ type: 'text', text: c }] : c;
+    if (e.type === 'user') {
+      // Hook output, IDE context and tool results are not the user's words.
+      const t = blocks.filter(b => b.type === 'text' && !b.text.trimStart().startsWith('<')).map(b => b.text).join('\n').trim();
+      if (t) ask = t;
+    } else if (e.type === 'assistant') for (const b of blocks) {
+      if (b.type === 'text' && b.text.trim()) reply = b.text.trim();
+      const f = b.type === 'tool_use' && /^(Edit|Write|MultiEdit|NotebookEdit)$/.test(b.name) && (b.input?.file_path || b.input?.notebook_path);
+      const rel = f && path.relative(cwd, f);
+      if (f) files.add((rel.startsWith('..') || path.isAbsolute(rel) ? f : rel).replace(/\\/g, '/'));
+    }
+  }
+  if (!ask) return '';
+  const cut = (s, n) => s.length <= n ? s : s.slice(0, n) + ' […]';
+  return `# State — ${new Date().toISOString().slice(0, 16).replace('T', ' ')}\n## Last request (verbatim)\n${cut(ask, 2000)}\n` +
+    `## Files edited recently\n${[...files].map(f => `- ${f}`).join('\n') || '- none'}\n## Last reply\n${cut(reply, 1200)}\n`;
+}
+
+function state() {
+  const { cwd = process.cwd(), transcript_path } = readHookInput();
+  if (!fs.existsSync(path.join(cwd, OUT)) || !transcript_path) return;
+  try {
+    const s = stateOf(tailLines(transcript_path, 4_000_000), cwd);
+    if (s) writeAtomic(path.join(cwd, OUT, 'STATE.md'), s);
+  } catch { /* never block the end of a turn */ }
+}
 
 // The skill is not loaded unless the model asks for it: the few rules that change behaviour ride with the map (~250 tokens).
-const ORDERS = cli => `swarmod orders — you are the general; spend the fewest tokens of your own context:${cli ? `
+const ORDERS = (cli, mapped) => `swarmod orders — you are the hive; spend the fewest tokens of your own context:${mapped ? `
 - Locate code: \`node "${cli}" find <words>\` (defs, class prefixes, paths) before Grep/Glob over the repo.` : ''}
-- Under ~3k tokens to read: do it yourself. More reading, or an open-ended search/audit: send \`swarmod:soldier\` (haiku) with
-  exact files and line hints. A clear edit after a big read: \`swarmod:lieutenant\` (sonnet). Hard or stuck: \`swarmod:captain\` (opus).
+- The user names another project: \`node "${cli}" projects <words>\` gives its local path and remote.
+- Under ~3k tokens to read: do it yourself. More reading, or an open-ended search/audit: send \`swarmod:scout\` (haiku) with
+  exact files and line hints. A clear edit after a big read: \`swarmod:worker\` (sonnet). Hard or stuck: \`swarmod:queen\` (opus).
 - Several independent sub-tasks (different files): one agent each, all in a single message, disjoint file lists.
 - An installed skill in this session's list matches the work (xlsx, pdf, design, a house skill…): load it if you do the work,
   or write "load skill \`<name>\` first" in the agent's brief. It beats any generic checklist.
@@ -483,11 +605,11 @@ const ORDERS = cli => `swarmod orders — you are the general; spend the fewest 
   says "swarmod", and do NOT load the swarmod skill: a lone agent or the skill only adds a round trip for the same result.
   Bulk text (notes, logs): grep the question's terms and \`sort | uniq -c\` before reading or delegating.
 - Work that does split, or > ~25k tokens to read: load the swarmod skill first (fan-out, role briefs, escalation, handoff),
-  cap your own reading at ~3 files; soldiers read and you work from their proofs.`;
+  cap your own reading at ~3 files; scouts read and you work from their proofs.`;
 
 // SessionStart hook: refresh the map, inject it, and consume a pending handoff once.
 function session() {
-  const { cwd = process.cwd() } = readHookInput();
+  const { cwd = process.cwd(), source = 'startup' } = readHookInput();
   const out = [];
   // Only auto-map real projects (git or opted-in), never e.g. $HOME. The orders go everywhere, even to an empty folder.
   let mapped = false;
@@ -497,29 +619,49 @@ function session() {
       out.push(`<swarmod-map>\n${fs.readFileSync(path.join(cwd, OUT, 'map.md'), 'utf8')}</swarmod-map>`);
       mapped = true;
     } catch (e) { out.push(`swarmod: map failed (${e.message})`); }
+    try { register(cwd); } catch { /* the registry is a convenience, never block a session */ }
   }
-  out.push(ORDERS(mapped && fileURLToPath(import.meta.url)));
-  const handoff = path.join(cwd, OUT, 'HANDOFF.md');
+  out.push(ORDERS(fileURLToPath(import.meta.url), mapped));
+  const handoff = path.join(cwd, OUT, 'HANDOFF.md'), stateFile = path.join(cwd, OUT, 'STATE.md');
   if (fs.existsSync(handoff)) {
     out.push(`<swarmod-handoff>\n${fs.readFileSync(handoff, 'utf8')}</swarmod-handoff>`,
-      'swarmod: a previous session handed off this work. Resume from the handoff above.');
+      'swarmod: a previous session handed off this work. Resume from it if the user\'s request continues it.');
     fs.renameSync(handoff, path.join(cwd, OUT, 'HANDOFF.done.md'));
+  } else if (fs.existsSync(stateFile)) {
+    // After /clear the user usually goes on with the same work; at a fresh start it is only a pointer (~25 tokens).
+    if (source === 'clear') out.push(`<swarmod-state>\n${fs.readFileSync(stateFile, 'utf8')}</swarmod-state>`,
+      'swarmod: where the work stood before /clear (written automatically). Continue from it if the request follows it.');
+    else if (source === 'startup') out.push('swarmod: where the last session stopped is in .swarmod/STATE.md; read it only if the user continues that work.');
   }
   if (out.length) console.log(out.join('\n\n'));
 }
 
-// UserPromptSubmit hook: past the threshold, tell Claude to write a handoff and ask for /clear.
-// Default 110k ≈ 55% of a 200k window, before native auto-compaction.
+// UserPromptSubmit hook: inject keyword-matched skills; past the threshold, ask once per session for a handoff file.
+// No /clear request: auto-compaction (PreCompact) resets it in the handoff format.
 function guard() {
-  const { transcript_path } = readHookInput();
+  const { transcript_path, prompt = '', cwd = process.cwd(), session_id = 'none' } = readHookInput();
   // Repeated on every prompt: the model otherwise forgets the session-start orders after the first task.
   console.log('swarmod: if this task splits into ≥2 independent parts, fan out per the swarmod orders; otherwise do it yourself.');
+  const mark = path.join(os.tmpdir(), `swarmod-${String(session_id).replace(/[^\w-]/g, '')}.json`);
+  const was = readJson(mark), seen = { skills: Array.isArray(was?.skills) ? was.skills : [], asked: was?.asked === true };
+  let changed = false;
+  let skills = [];
+  // shortcut: a skill is injected once per session, so after a compaction it is not re-sent; reset the mark on compact if that bites.
+  try { skills = routeSkills(prompt, os.homedir(), cwd).filter(s => !seen.skills.includes(s.name)); } catch { /* never block a prompt */ }
+  if (skills.length) {
+    console.log(`swarmod: skills matched by keywords in the request; follow them (no need to call Skill for these):\n${skills.map(skillBlock).join('\n')}`);
+    seen.skills.push(...skills.map(s => s.name));
+    changed = true;
+  }
   const limit = Number(process.env.SWARMOD_HANDOFF_TOKENS) || 110_000;
   let tokens = 0;
-  try { tokens = contextTokens(transcript_path); } catch { return; }
-  if (tokens < limit) return;
-  console.log(`swarmod: context is ~${Math.round(tokens / 1000)}k tokens (limit ${limit / 1000}k). ` +
-    'Finish the current step, then follow the swarmod handoff procedure: write .swarmod/HANDOFF.md and tell the user to run /clear.');
+  try { tokens = contextTokens(transcript_path); } catch { /* no transcript */ }
+  if (tokens >= limit && !seen.asked) {
+    console.log(`swarmod: context is ~${Math.round(tokens / 1000)}k tokens. At the end of the current step, write .swarmod/HANDOFF.md ` +
+      '(swarmod handoff format) and keep working. Do not ask the user to /clear.');
+    seen.asked = changed = true;
+  }
+  if (changed) try { fs.writeFileSync(mark, JSON.stringify(seen)); } catch { /* read-only tmp */ }
 }
 
 // PostToolUse hook: lint the edited file (silent on success) and refresh its zone in the map.
@@ -558,10 +700,14 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
     const { files } = JSON.parse(fs.readFileSync(path.join(OUT, 'cache.json'), 'utf8'));
     split(files, Number(dir) || 4, process.argv.slice(4)).forEach((b, i) =>
       console.log(`batch ${i + 1} (~${Math.round(b.bytes / 4000)}k tokens): ${b.files.join(' ')}`));
-  } else if (cmd === 'session') session();
+  } else if (cmd === 'projects') {
+    const out = projects(process.argv.slice(3));
+    console.log(out.length ? out.join('\n') : 'no project: a project is registered when a session starts in it.');
+  } else if (cmd === 'state') state();
+  else if (cmd === 'session') session();
   else if (cmd === 'guard') guard();
   else if (cmd === 'refresh') postEdit();
   else if (cmd === 'precompact') console.log(PRECOMPACT);
   else if (cmd === 'intel') intel();
-  else { console.error('usage: swarmod map [dir] | find <words> | split <n> [path words] | session | guard | refresh | precompact | intel'); process.exit(1); }
+  else { console.error('usage: swarmod map [dir] | find <words> | split <n> [path words] | projects [words] | session | guard | state | refresh | precompact | intel'); process.exit(1); }
 }

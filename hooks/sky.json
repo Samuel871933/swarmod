@@ -1,4 +1,0 @@
-{
-  "hooks": {},
-  "modules": ["./sky/register.tsx"]
-}

@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 540" font-family="system-ui,-apple-system,Segoe UI,sans-serif">
+<rect width="880" height="540" rx="14" fill="#0f1115" stroke="#262c37"/>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#7d8796"/></marker></defs>
+<rect x="24" y="44" width="150" height="64" rx="10" fill="#161a21" stroke="#262c37"/>
+<text x="99" y="72" font-size="13" fill="#d7dce4" text-anchor="middle">Ta demande</text>
+<text x="99" y="91" font-size="11" fill="#7d8796" text-anchor="middle">+ carte, skills, état</text>
+<path d="M174 76H238" stroke="#7d8796" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="240" y="36" width="190" height="80" rx="10" fill="#2a2440" stroke="#8a7fd0" stroke-width="1.5"/>
+<text x="335" y="66" font-size="15" font-weight="600" fill="#ddd6ff" text-anchor="middle">Ruche</text>
+<text x="335" y="87" font-size="11" fill="#c9c2f0" text-anchor="middle">ta session · lit la carte, planifie</text>
+<text x="335" y="102" font-size="11" fill="#c9c2f0" text-anchor="middle">fait seule ce qui ne se découpe pas</text>
+<path d="M430 76C470 76 470 38 506 38M430 76H506M430 76C470 76 470 114 506 114" stroke="#7d8796" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<rect x="508" y="18" width="348" height="40" rx="8" fill="#161a21" stroke="#262c37"/>
+<circle cx="528" cy="38" r="7" fill="#c58fb5"/>
+<text x="544" y="35" font-size="12" fill="#d7dce4"><tspan font-weight="600">queen</tspan> · opus</text>
+<text x="544" y="50" font-size="10.5" fill="#7d8796">cas durs, conception transverse, arbitrage</text>
+<rect x="508" y="66" width="348" height="40" rx="8" fill="#161a21" stroke="#262c37"/>
+<circle cx="528" cy="86" r="6" fill="#e5c07b"/>
+<text x="544" y="83" font-size="12" fill="#d7dce4"><tspan font-weight="600">worker</tspan> · sonnet</text>
+<text x="544" y="98" font-size="10.5" fill="#7d8796">une tâche, une liste de fichiers, ses tests</text>
+<rect x="508" y="114" width="348" height="40" rx="8" fill="#161a21" stroke="#262c37"/>
+<circle cx="528" cy="134" r="4.5" fill="#7bc47f"/>
+<text x="544" y="131" font-size="12" fill="#d7dce4"><tspan font-weight="600">scout</tspan> · haiku, lecture seule</text>
+<text x="544" y="146" font-size="10.5" fill="#7d8796">lit, liste, prouve chaque fait par path:line</text>
+<text x="24" y="186" font-size="11" letter-spacing="1.5" fill="#7d8796">LA CARTE · UNE ALVÉOLE PAR ZONE DU PROJET</text>
+<polygon points="60.0,206.0 89.4,223.0 89.4,257.0 60.0,274.0 30.6,257.0 30.6,223.0" fill="#2a2440" stroke="#8a7fd0" stroke-width="1.8"/>
+<text x="60" y="238" font-size="10" fill="#ddd6ff" text-anchor="middle">src/auth</text>
+<circle cx="60" cy="253" r="4" fill="#7bc47f"/>
+<polygon points="122.0,206.0 151.4,223.0 151.4,257.0 122.0,274.0 92.6,257.0 92.6,223.0" fill="#2a2440" stroke="#8a7fd0" stroke-width="1.8"/>
+<text x="122" y="238" font-size="10" fill="#ddd6ff" text-anchor="middle">src/api</text>
+<circle cx="122" cy="253" r="4" fill="#e5c07b"/>
+<polygon points="184.0,206.0 213.4,223.0 213.4,257.0 184.0,274.0 154.6,257.0 154.6,223.0" fill="#161a21" stroke="#262c37" stroke-width="1.2"/>
+<text x="184" y="238" font-size="10" fill="#7d8796" text-anchor="middle">src/ui</text>
+<polygon points="246.0,206.0 275.4,223.0 275.4,257.0 246.0,274.0 216.6,257.0 216.6,223.0" fill="#2a2440" stroke="#8a7fd0" stroke-width="1.8"/>
+<text x="246" y="238" font-size="10" fill="#ddd6ff" text-anchor="middle">lib</text>
+<circle cx="246" cy="253" r="4" fill="#7bc47f"/>
+<polygon points="308.0,206.0 337.4,223.0 337.4,257.0 308.0,274.0 278.6,257.0 278.6,223.0" fill="#161a21" stroke="#262c37" stroke-width="1.2"/>
+<text x="308" y="238" font-size="10" fill="#7d8796" text-anchor="middle">config</text>
+<polygon points="370.0,206.0 399.4,223.0 399.4,257.0 370.0,274.0 340.6,257.0 340.6,223.0" fill="#161a21" stroke="#262c37" stroke-width="1.2"/>
+<text x="370" y="238" font-size="10" fill="#7d8796" text-anchor="middle">db</text>
+<polygon points="432.0,206.0 461.4,223.0 461.4,257.0 432.0,274.0 402.6,257.0 402.6,223.0" fill="#161a21" stroke="#262c37" stroke-width="1.2"/>
+<text x="432" y="238" font-size="10" fill="#7d8796" text-anchor="middle">i18n</text>
+<polygon points="91.0,260.0 120.4,277.0 120.4,311.0 91.0,328.0 61.6,311.0 61.6,277.0" fill="#161a21" stroke="#262c37" stroke-width="1.2"/>
+<text x="91" y="292" font-size="10" fill="#7d8796" text-anchor="middle">tests</text>
+<polygon points="153.0,260.0 182.4,277.0 182.4,311.0 153.0,328.0 123.6,311.0 123.6,277.0" fill="#161a21" stroke="#262c37" stroke-width="1.2"/>
+<text x="153" y="292" font-size="10" fill="#7d8796" text-anchor="middle">docs</text>
+<polygon points="215.0,260.0 244.4,277.0 244.4,311.0 215.0,328.0 185.6,311.0 185.6,277.0" fill="#161a21" stroke="#262c37" stroke-width="1.2"/>
+<text x="215" y="292" font-size="10" fill="#7d8796" text-anchor="middle">scripts</text>
+<polygon points="277.0,260.0 306.4,277.0 306.4,311.0 277.0,328.0 247.6,311.0 247.6,277.0" fill="#161a21" stroke="#262c37" stroke-width="1.2"/>
+<text x="277" y="292" font-size="10" fill="#7d8796" text-anchor="middle">jobs</text>
+<polygon points="339.0,260.0 368.4,277.0 368.4,311.0 339.0,328.0 309.6,311.0 309.6,277.0" fill="#161a21" stroke="#262c37" stroke-width="1.2"/>
+<text x="339" y="292" font-size="10" fill="#7d8796" text-anchor="middle">infra</text>
+<polygon points="401.0,260.0 430.4,277.0 430.4,311.0 401.0,328.0 371.6,311.0 371.6,277.0" fill="#161a21" stroke="#262c37" stroke-width="1.2"/>
+<text x="401" y="292" font-size="10" fill="#7d8796" text-anchor="middle">assets</text>
+<rect x="508" y="200" width="348" height="140" rx="8" fill="#161a21" stroke="#262c37"/>
+<text x="524" y="222" font-size="11.5" fill="#d7dce4" font-weight="600">Chaque dossier est une alvéole :</text>
+<text x="524" y="237.5" font-size="11.5" fill="#7d8796">fichiers, rôle, symboles, imports, notes</text>
+<text x="524" y="253" font-size="11.5" fill="#7d8796">zones actives et centrales en tête</text>
+<text x="524" y="284" font-size="11.5" fill="#ddd6ff" font-weight="600">find &lt;mots&gt; → la bonne alvéole</text>
+<text x="524" y="299.5" font-size="11.5" fill="#7d8796">les agents y vont directement, sans fouiller</text>
+<text x="524" y="315" font-size="11.5" fill="#7d8796">~1,5k tokens, injectée à chaque session</text>
+<text x="524" y="330.5" font-size="11.5" fill="#7d8796">rafraîchie après chaque édition</text>
+<text x="24" y="376" font-size="11" letter-spacing="1.5" fill="#7d8796">HOOKS · SANS TOKEN DE MODÈLE</text>
+<rect x="24" y="388" width="270" height="60" rx="8" fill="#161a21" stroke="#262c37"/>
+<text x="38" y="412" font-size="11.5" fill="#8a7fd0" font-weight="600">SessionStart</text>
+<text x="38" y="431" font-size="11.5" fill="#d7dce4">carte du projet, ordres, registre</text>
+<rect x="305" y="388" width="270" height="60" rx="8" fill="#161a21" stroke="#262c37"/>
+<text x="319" y="412" font-size="11.5" fill="#8a7fd0" font-weight="600">UserPromptSubmit</text>
+<text x="319" y="431" font-size="11.5" fill="#d7dce4">skills par mots-clés, seuil de contexte</text>
+<rect x="586" y="388" width="270" height="60" rx="8" fill="#161a21" stroke="#262c37"/>
+<text x="600" y="412" font-size="11.5" fill="#8a7fd0" font-weight="600">PostToolUse</text>
+<text x="600" y="431" font-size="11.5" fill="#d7dce4">alvéole rafraîchie, lint du fichier édité</text>
+<rect x="24" y="458" width="270" height="60" rx="8" fill="#161a21" stroke="#262c37"/>
+<text x="38" y="482" font-size="11.5" fill="#8a7fd0" font-weight="600">SubagentStop</text>
+<text x="38" y="501" font-size="11.5" fill="#d7dce4">garde les NOTE dont la preuve existe</text>
+<rect x="305" y="458" width="270" height="60" rx="8" fill="#161a21" stroke="#262c37"/>
+<text x="319" y="482" font-size="11.5" fill="#8a7fd0" font-weight="600">Stop</text>
+<text x="319" y="501" font-size="11.5" fill="#d7dce4">.swarmod/STATE.md après chaque tour</text>
+<rect x="586" y="458" width="270" height="60" rx="8" fill="#161a21" stroke="#262c37"/>
+<text x="600" y="482" font-size="11.5" fill="#8a7fd0" font-weight="600">PreCompact</text>
+<text x="600" y="501" font-size="11.5" fill="#d7dce4">le résumé auto devient un handoff</text>
+</svg>
