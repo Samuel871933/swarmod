@@ -73,10 +73,15 @@ test('guard reads context size from the transcript', () => {
   const first = run('guard', { cwd: dir, transcript_path: t, session_id: sid });
   assert.match(first, /~150k tokens[\s\S]*HANDOFF\.md/);
   assert.doesNotMatch(first, /run \/clear|tell the user to/);
-  assert.doesNotMatch(run('guard', { cwd: dir, transcript_path: t, session_id: sid }), /tokens/); // asked once, no nagging
-  assert.doesNotMatch(run('guard', { cwd: dir, transcript_path: t, session_id: sid + 'b' }, { SWARMOD_HANDOFF_TOKENS: '200000' }), /tokens/);
+  assert.match(run('guard', { cwd: dir, transcript_path: t, session_id: sid }), /HANDOFF\.md is not up to date/, 'repeated until written');
+  fs.mkdirSync(path.join(dir, '.swarmod'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.swarmod', 'HANDOFF.md'), '# Handoff');
+  assert.doesNotMatch(run('guard', { cwd: dir, transcript_path: t, session_id: sid }), /tokens/, 'written: silent');
+  fs.appendFileSync(t, '\n' + usage(210_000));
+  assert.match(run('guard', { cwd: dir, transcript_path: t, session_id: sid }), /~210k tokens/, '+50k: refresh it');
+  assert.doesNotMatch(run('guard', { cwd: dir, transcript_path: t, session_id: sid + 'b' }, { SWARMOD_HANDOFF_TOKENS: '300000' }), /tokens/);
   fs.rmSync(path.join(os.tmpdir(), `swarmod-${sid}.json`), { force: true });
-  assert.match(run('ctx', { transcript_path: t }), /swarmod ctx 136% \(150k\/110k\)/);
+  assert.match(run('ctx', { transcript_path: t }), /swarmod ctx 191% \(210k\/110k\)/);
   assert.match(run('ctx', {}), /swarmod ctx 0%/);
 });
 

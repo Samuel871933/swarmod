@@ -651,7 +651,7 @@ function guard() {
   // Repeated on every prompt: the model otherwise forgets the session-start orders after the first task.
   console.log('swarmod: if this task splits into ≥2 independent parts, fan out per the swarmod orders; otherwise do it yourself.');
   const mark = path.join(os.tmpdir(), `swarmod-${String(session_id).replace(/[^\w-]/g, '')}.json`);
-  const was = readJson(mark), seen = { skills: Array.isArray(was?.skills) ? was.skills : [], asked: was?.asked === true };
+  const was = readJson(mark), seen = { skills: Array.isArray(was?.skills) ? was.skills : [], askedAt: was?.askedAt || 0, base: was?.base || 0 };
   let changed = false;
   let skills = [];
   // shortcut: a skill is injected once per session, so after a compaction it is not re-sent; reset the mark on compact if that bites.
@@ -664,10 +664,15 @@ function guard() {
   const limit = handoffLimit();
   let tokens = 0;
   try { tokens = contextTokens(transcript_path); } catch { /* no transcript */ }
-  if (tokens >= limit && !seen.asked) {
-    console.log(`swarmod: context is ~${Math.round(tokens / 1000)}k tokens. At the end of the current step, write .swarmod/HANDOFF.md ` +
-      '(swarmod handoff format) and keep working. Do not ask the user to /clear.');
-    seen.asked = changed = true;
+  // Asked once and then forgotten by the model (seen live): repeat until HANDOFF.md is written after the ask,
+  // then ask again every +50k tokens so it stays fresh. Addressed to the model only, never "tell the user to /clear".
+  if (tokens >= limit) {
+    let written = 0; try { written = fs.statSync(path.join(cwd, OUT, 'HANDOFF.md')).mtimeMs; } catch { /* not written */ }
+    const fresh = seen.askedAt && written >= seen.askedAt;
+    if (!seen.askedAt || fresh && tokens >= seen.base + 50_000) { Object.assign(seen, { askedAt: Date.now(), base: tokens }); changed = true; }
+    if (!fresh || changed && seen.base === tokens)
+      console.log(`swarmod: context is ~${Math.round(tokens / 1000)}k tokens and .swarmod/HANDOFF.md is not up to date. Write it now, ` +
+        'before anything else in this reply (swarmod handoff format), then keep working. Do not ask the user to /clear.');
   }
   if (changed) try { fs.writeFileSync(mark, JSON.stringify(seen)); } catch { /* read-only tmp */ }
 }
