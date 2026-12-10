@@ -1,6 +1,6 @@
 {
   "name": "swarmod",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Lightweight project map + context splitting: work by zones, delegate to cheap subagents, hand off before the context gets big.",
   "license": "MIT",
   "author": {

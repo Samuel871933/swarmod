@@ -19,9 +19,9 @@ export const register: Register = on => {
 
   // Above the chat input, full width, like the ponytail band; other mods share this slot and draw below ours.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const below = await next(e).catch(() => undefined) // next(e) rejects when nothing answers beneath
     const { tokens } = await read($, ctx)
-    if (e.props.hasSurvey || !tokens) return below
+    if (e.props.hasSurvey || !tokens) return next(e)
+    const below = await next(e).catch(() => undefined) // next(e) rejects when nothing answers beneath
     const percent = Math.round((tokens / limit) * 100)
     const color = percent >= 100 ? '#f87171' : percent >= 70 ? '#fbbf24' : '#4ade80'
     const { Box, Text } = $.ui.resolve(e)
