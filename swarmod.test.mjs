@@ -76,6 +76,8 @@ test('guard reads context size from the transcript', () => {
   assert.doesNotMatch(run('guard', { cwd: dir, transcript_path: t, session_id: sid }), /tokens/); // asked once, no nagging
   assert.doesNotMatch(run('guard', { cwd: dir, transcript_path: t, session_id: sid + 'b' }, { SWARMOD_HANDOFF_TOKENS: '200000' }), /tokens/);
   fs.rmSync(path.join(os.tmpdir(), `swarmod-${sid}.json`), { force: true });
+  assert.match(run('ctx', { transcript_path: t }), /swarmod ctx 136% \(150k\/110k\)/);
+  assert.match(run('ctx', {}), /swarmod ctx 0%/);
 });
 
 import { keywordsOf, routeSkills, stateOf, projects } from './swarmod.mjs';

@@ -637,6 +637,14 @@ function session() {
 }
 
 // UserPromptSubmit hook: inject keyword-matched skills; past the threshold, ask once per session for a handoff file.
+const handoffLimit = () => Number(process.env.SWARMOD_HANDOFF_TOKENS) || 110_000;
+// Status line: context fill against the handoff threshold.
+function ctx() {
+  let tokens = 0;
+  try { tokens = contextTokens(readHookInput().transcript_path); } catch { /* no transcript yet */ }
+  const limit = handoffLimit();
+  console.log(`swarmod ctx ${Math.round(tokens / limit * 100)}% (${Math.round(tokens / 1000)}k/${Math.round(limit / 1000)}k)`);
+}
 // No /clear request: auto-compaction (PreCompact) resets it in the handoff format.
 function guard() {
   const { transcript_path, prompt = '', cwd = process.cwd(), session_id = 'none' } = readHookInput();
@@ -653,7 +661,7 @@ function guard() {
     seen.skills.push(...skills.map(s => s.name));
     changed = true;
   }
-  const limit = Number(process.env.SWARMOD_HANDOFF_TOKENS) || 110_000;
+  const limit = handoffLimit();
   let tokens = 0;
   try { tokens = contextTokens(transcript_path); } catch { /* no transcript */ }
   if (tokens >= limit && !seen.asked) {
@@ -706,8 +714,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
   } else if (cmd === 'state') state();
   else if (cmd === 'session') session();
   else if (cmd === 'guard') guard();
+  else if (cmd === 'ctx') ctx();
   else if (cmd === 'refresh') postEdit();
   else if (cmd === 'precompact') console.log(PRECOMPACT);
   else if (cmd === 'intel') intel();
-  else { console.error('usage: swarmod map [dir] | find <words> | split <n> [path words] | projects [words] | session | guard | state | refresh | precompact | intel'); process.exit(1); }
+  else { console.error('usage: swarmod map [dir] | find <words> | split <n> [path words] | projects [words] | session | guard | ctx | state | refresh | precompact | intel'); process.exit(1); }
 }
