@@ -210,7 +210,7 @@ export function buildMap(root) {
     try { st = fs.statSync(path.join(root, f)); } catch { continue; } // deleted but still in git index
     const key = `${st.mtimeMs}:${st.size}`;
     if (cache[f]?.key === key) { info[f] = cache[f]; continue; }
-    info[f] = { key, ...analyzeFile(path.join(root, f), st.size) };
+    try { info[f] = { key, ...analyzeFile(path.join(root, f), st.size) }; } catch { continue; } // unreadable file (EACCES): leave it out of the map
     analyzed++;
   }
   scoreFiles(info, root);
@@ -615,7 +615,8 @@ function session() {
   const out = [];
   // Only auto-map real projects (git or opted-in), never e.g. $HOME. The orders go everywhere, even to an empty folder.
   let mapped = false;
-  if (fs.existsSync(path.join(cwd, '.git')) || fs.existsSync(path.join(cwd, OUT))) {
+  // $HOME/.swarmod is swarmod's own global folder (swarmodHome), not an opt-in: never map the home folder itself.
+  if (path.resolve(cwd) !== path.resolve(os.homedir()) && (fs.existsSync(path.join(cwd, '.git')) || fs.existsSync(path.join(cwd, OUT)))) {
     try {
       buildMap(cwd);
       out.push(`<swarmod-map>\n${fs.readFileSync(path.join(cwd, OUT, 'map.md'), 'utf8')}</swarmod-map>`);

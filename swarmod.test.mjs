@@ -63,6 +63,24 @@ test('session hook maps git projects and consumes the handoff once', () => {
   assert.doesNotMatch(run('session', { cwd: dir }), /fix Foo/);
 });
 
+test('session hook never maps the home folder, even with ~/.swarmod and an unreadable entry', () => {
+  const home = tmp('swarmod-home-');
+  fs.mkdirSync(path.join(home, '.swarmod'));
+  fs.writeFileSync(path.join(home, 'a.py'), 'class Foo:\n  pass\n');
+  const out = run('session', { cwd: home }, { HOME: home });
+  assert.match(out, /swarmod orders/);
+  assert.doesNotMatch(out, /<swarmod-map>|map failed/);
+  fs.mkdirSync(path.join(home, 'proj', '.git'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'proj', 'b.py'), 'class Bar:\n  pass\n');
+  fs.mkdirSync(path.join(home, 'proj', 'locked')); fs.chmodSync(path.join(home, 'proj', 'locked'), 0);
+  fs.writeFileSync(path.join(home, 'proj', 'secret.py'), 'x = 1\n'); fs.chmodSync(path.join(home, 'proj', 'secret.py'), 0);
+  try {
+    const p = run('session', { cwd: path.join(home, 'proj') }, { HOME: home });
+    assert.match(p, /<swarmod-map>[\s\S]*class Bar/);
+    assert.doesNotMatch(p, /map failed/);
+  } finally { fs.chmodSync(path.join(home, 'proj', 'locked'), 0o755); fs.chmodSync(path.join(home, 'proj', 'secret.py'), 0o644); }
+});
+
 test('guard reads context size from the transcript', () => {
   const dir = tmp('swarmod-');
   const t = path.join(dir, 't.jsonl');
