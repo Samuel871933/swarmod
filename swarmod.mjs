@@ -69,7 +69,9 @@ function listFiles(root) {
   } catch { /* not a git repo: walk */ }
   const files = [];
   (function walk(dir) {
-    for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+    let ents;
+    try { ents = fs.readdirSync(path.join(root, dir), { withFileTypes: true }); } catch { return; } // unreadable dir (EACCES): skip it, don't fail the whole map
+    for (const e of ents) {
       const rel = dir ? `${dir}/${e.name}` : e.name;
       if (e.isDirectory()) { if (!IGNORE_DIRS.has(e.name) && !e.name.startsWith('.')) walk(rel); }
       else if (e.isFile() && !IGNORE_FILE.test(e.name)) files.push(rel);
